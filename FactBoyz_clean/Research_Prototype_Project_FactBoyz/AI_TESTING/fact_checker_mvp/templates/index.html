@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Fact-Check Bot PH · PCO Fact-Check</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <!-- 1. Sticky top header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="shield" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z" fill="#4f46e5"/>
+          <path d="m8.5 12 2.4 2.4L15.8 9.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <div class="title-row">
+            <h1>Fact-Check Bot</h1> PH
+            <span class="lang-badge mono">EN • TL • CEB • Mix</span>
+          </div>
+          <p class="subtitle" data-i18n="subtitle">Checks claims against official PCO releases</p>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="segmented" role="group" aria-label="Interface language">
+          <button type="button" data-ui-lang="en" class="active">English</button>
+          <button type="button" data-ui-lang="tl">Tagalog</button>
+          <button type="button" data-ui-lang="ceb">Bisaya</button>
+        </div>
+        <button type="button" id="debugToggle" class="toggle" aria-pressed="false" title="Show or hide the telemetry strip on every response">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="toggle-thesis">Thesis</span><span class="slash">/</span><span class="toggle-debug">Debug</span>
+        </button>
+        <button type="button" id="logButton" class="header-button mono">Log (JSON)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- 2. Categorized prompt chip panel -->
+    <section class="card chip-panel" aria-label="Example claims">
+      <div class="chip-top">
+        <div class="tabs" id="chipTabs" role="tablist"></div>
+        <button type="button" id="resetButton" class="reset-button" data-i18n="reset">Reset Chat</button>
+      </div>
+      <div class="chip-grid" id="chipGrid"></div>
+    </section>
+
+    <!-- Video + PCO sources (kept from the original app so these features still work) -->
+    <details class="card context-panel" id="contextPanel">
+      <summary>
+        <span data-i18n="contextTitle">Video &amp; PCO sources</span>
+        <span class="context-status mono" id="contextStatus"></span>
+      </summary>
+      <div class="context-body">
+        <div class="context-block">
+          <h3 data-i18n="videoHeading">Video</h3>
+          <form id="videoForm" class="inline-form">
+            <label class="sr-only" for="videoUrlInput">YouTube URL</label>
+            <input id="videoUrlInput" type="text" data-i18n-placeholder="videoPlaceholder" placeholder="Paste a YouTube link…" autocomplete="off" required>
+            <button type="submit" data-i18n="loadVideo">Load video</button>
+          </form>
+          <p id="videoError" class="form-error" hidden></p>
+          <div class="video-empty" id="videoEmpty" data-i18n="noVideo">No video loaded.</div>
+          <div class="video-frame" id="videoFrame" hidden>
+            <iframe id="videoPlayer" title="YouTube video" referrerpolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowfullscreen></iframe>
+          </div>
+          <p id="videoLinkRow" class="small" hidden><a id="videoLink" href="#" target="_blank" rel="noopener noreferrer" data-i18n="openYouTube">Open the video on YouTube ↗</a></p>
+        </div>
+        <div class="context-block">
+          <h3><span data-i18n="sourcesHeading">PCO sources</span> <span id="sourceCount" class="muted mono"></span></h3>
+          <p class="small muted" data-i18n="sourcesHint">Verdicts use only these Presidential Communications Office articles.</p>
+          <form id="sourceForm" class="inline-form">
+            <label class="sr-only" for="sourceUrlInput">PCO article URL</label>
+            <input id="sourceUrlInput" type="url" data-i18n-placeholder="sourcePlaceholder" placeholder="Paste a pco.gov.ph article link…" autocomplete="off" required>
+            <button type="submit" data-i18n="addSource">Add PCO source</button>
+          </form>
+          <p id="sourceStatus" class="small" hidden></p>
+          <ul id="sourceList" class="source-list"></ul>
+        </div>
+      </div>
+    </details>
+
+    <!-- 3. Scrollable chat feed -->
+    <section class="feed" id="feed" aria-live="polite">
+      <div class="welcome card" data-i18n="welcome">Pick an example above or type a claim. I check it only against official PCO releases and show the evidence.</div>
+    </section>
+  </main>
+
+  <!-- 4. Bottom input bar -->
+  <footer class="composer-bar">
+    <form id="chatForm" class="composer card">
+      <label class="sr-only" for="messageInput">Claim or question</label>
+      <textarea id="messageInput" rows="2" maxlength="500" data-i18n-placeholder="placeholder"
+        placeholder="Type a claim or question in English, Tagalog, Bisaya or a mix…" required></textarea>
+      <div class="composer-row">
+        <span class="hint" data-i18n="hint">Verdicts are grounded only in PCO sources.</span>
+        <span class="counter mono" id="charCounter">0 / 500</span>
+        <button type="submit" id="verifyButton" class="primary" data-i18n="verify">Verify Claim</button>
+      </div>
+    </form>
+  </footer>
+
+  <!-- Session log modal -->
+  <div class="modal" id="logModal" hidden>
+    <div class="modal-box card" role="dialog" aria-modal="true" aria-labelledby="logTitle">
+      <div class="modal-head">
+        <h2 id="logTitle" data-i18n="logTitle">Session log</h2>
+        <button type="button" class="icon-button" id="logClose" data-i18n-title="close" title="Close">✕</button>
+      </div>
+      <pre id="logContent" class="mono"></pre>
+      <div class="modal-actions">
+        <button type="button" id="logCopy" data-i18n="copy">Copy</button>
+        <button type="button" id="logDownload" class="primary" data-i18n="download">Download .json</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</body>
+</html>
